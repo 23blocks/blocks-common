@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../lib/blocks_common'
+
+class CommonTest < Minitest::Test
+  def test_pagination_simple
+    assert_equal [2, 50], BlocksCommon::Pagination.params({ page: '2', records: '50' })
+  end
+
+  def test_pagination_jsonapi
+    assert_equal [3, 25], BlocksCommon::Pagination.params({ page: { number: '3', size: '25' } })
+  end
+
+  def test_pagination_caps_and_defaults
+    assert_equal [10_000, 100], BlocksCommon::Pagination.params({ page: '99999', records: '500' })
+    assert_equal [1, 15], BlocksCommon::Pagination.params({})
+    assert_equal [1, 15], BlocksCommon::Pagination.params({ page: '5abc', records: 'x' })
+  end
+
+  def test_payload_normalizer
+    assert_equal({ 'a' => 1 }, BlocksCommon::PayloadNormalizer.normalize('{"a":1}'))
+    assert_equal [1, 2], BlocksCommon::PayloadNormalizer.normalize([1, 2])
+    assert_nil BlocksCommon::PayloadNormalizer.normalize('  ')
+    assert_equal({ 'a' => 1 },
+                 BlocksCommon::PayloadNormalizer.extract({ profile: { payload: '{"a":1}' } }, :profile))
+  end
+
+  def test_param_filter_masks_deep
+    masked = BlocksCommon::ParamFilter.mask(
+      { user: { password: 'x', name: 'Ana' }, token: 't', items: [{ api_key: 'k' }] }
+    )
+    assert_equal '[FILTERED]', masked[:user][:password]
+    assert_equal 'Ana', masked[:user][:name]
+    assert_equal '[FILTERED]', masked[:token]
+    assert_equal '[FILTERED]', masked[:items][0][:api_key]
+  end
+
+  def test_param_filter_list_cannot_shrink
+    assert_includes BlocksCommon::ParamFilter.list, :password
+    assert_includes BlocksCommon::ParamFilter.list([:custom]), :custom
+  end
+
+  def test_error_shape
+    body = BlocksCommon::Errors.unauthorized
+    assert_equal 'unauthorized', body[:error][:code]
+    assert_equal 401, body[:error][:status]
+  end
+end
