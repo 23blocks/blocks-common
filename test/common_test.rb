@@ -79,3 +79,17 @@ class CommonV2Test < Minitest::Test
     assert BlocksCommon::RateLimit::RULES.key?('agent/token')
   end
 end
+
+class CommonV021Test < Minitest::Test
+  def test_event_legacy_signature_round_trip
+    msg = { 'id' => 1 }
+    sig = BlocksCommon::Events.legacy_signature(msg, 's3cret')
+    assert BlocksCommon::Events.verify_legacy(msg, secret: 's3cret', signature: sig)
+    refute BlocksCommon::Events.verify_legacy(msg, secret: 'wrong', signature: sig)
+  end
+
+  def test_exchange_name_namespace
+    assert_equal 'acme.jarvis.companies.fx',
+                 BlocksCommon::Events.exchange_name('jarvis', 'companies', namespace: 'acme')
+  end
+end

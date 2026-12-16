@@ -4,10 +4,13 @@ require 'openssl'
 require 'json'
 
 module BlocksCommon
-  # Event message signing, extracted from publisher.rb copies
-  # (14 blocks, 13 variants). HMAC-SHA256 over message, appid and
-  # timestamp. The secret never travels. Receivers verify the
-  # signature and the timestamp window, which stops replay.
+  # Event message signing. The signed format is the CRM variant
+  # of publisher.rb: HMAC-SHA256 over message, appid and timestamp.
+  # Most blocks still sign the message only, with no timestamp.
+  # That legacy format has no replay window. Receivers accept it
+  # through verify_legacy during migration, then refuse it.
+  # The timestamp window bounds replay of the new format to
+  # MAX_SKEW_SEC. It does not stop replay inside the window.
   module Events
     MAX_SKEW_SEC = 300
 
@@ -26,8 +29,17 @@ module BlocksCommon
       }
     end
 
-    def exchange_name(block, exchange)
-      "23blocks.#{block}.#{exchange}.fx"
+    def exchange_name(block, exchange, namespace: '23blocks')
+      "#{namespace}.#{block}.#{exchange}.fx"
+    end
+
+    # Legacy publisher format: HMAC over the message JSON only.
+    def legacy_signature(message, secret)
+      OpenSSL::HMAC.hexdigest('SHA256', secret, JSON.generate(message))
+    end
+
+    def verify_legacy(message, secret:, signature:)
+      secure_compare(legacy_signature(message, secret), signature.to_s)
     end
 
     def verify(message, appid:, secret:, signature:, timestamp:, now: Time.now.to_i)

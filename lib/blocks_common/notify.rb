@@ -20,6 +20,8 @@ module BlocksCommon
       request['Content-Type'] = 'application/json'
       request.body = JSON.generate(channel: channel, username: username, text: text)
       response = (http || Net::HTTP).start(uri.hostname, uri.port, use_ssl: uri.scheme == 'https') do |h|
+        h.open_timeout = 5
+        h.read_timeout = 5
         h.request(request)
       end
       response.is_a?(Net::HTTPSuccess)
