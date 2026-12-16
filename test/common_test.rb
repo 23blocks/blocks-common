@@ -93,3 +93,16 @@ class CommonV021Test < Minitest::Test
                  BlocksCommon::Events.exchange_name('jarvis', 'companies', namespace: 'acme')
   end
 end
+
+class SecretsTest < Minitest::Test
+  def test_secret_is_256_bit
+    # urlsafe_base64 of 32 bytes is 43 chars without padding
+    assert_equal 43, BlocksCommon::Secrets.secret.length
+    assert_equal 64, BlocksCommon::Secrets.token.length
+    refute_equal BlocksCommon::Secrets.secret, BlocksCommon::Secrets.secret
+  end
+
+  def test_identifier_is_uuid
+    assert_match(/\A[0-9a-f-]{36}\z/, BlocksCommon::Secrets.identifier)
+  end
+end
