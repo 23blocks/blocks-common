@@ -47,3 +47,35 @@ class CommonTest < Minitest::Test
     assert_equal 401, body[:error][:status]
   end
 end
+
+class CommonV2Test < Minitest::Test
+  def test_event_signature_round_trip
+    msg = { 'id' => 1 }
+    h = BlocksCommon::Events.headers(msg, appid: 'app', secret: 's3cret', timestamp: 1000)
+    assert BlocksCommon::Events.verify(msg, appid: 'app', secret: 's3cret',
+                                       signature: h[:signature], timestamp: 1000, now: 1100)
+    refute BlocksCommon::Events.verify(msg, appid: 'app', secret: 'wrong',
+                                       signature: h[:signature], timestamp: 1000, now: 1100)
+    refute BlocksCommon::Events.verify(msg, appid: 'app', secret: 's3cret',
+                                       signature: h[:signature], timestamp: 1000, now: 99_999)
+    assert_equal '23blocks.crm.companies.fx', BlocksCommon::Events.exchange_name('crm', 'companies')
+  end
+
+  def test_notify_disabled_and_bad_hook
+    refute BlocksCommon::Notify.slack(hook: 'https://hooks.example/x', channel: '#a',
+                                      username: 'bot', text: 'hi', enabled: false)
+    refute BlocksCommon::Notify.slack(hook: 'not a url', channel: '#a',
+                                      username: 'bot', text: 'hi')
+  end
+
+  def test_app_version
+    v = BlocksCommon::AppVersion.parse('1.2.3-beta+42')
+    assert_equal '1.2.3-beta+42', v.to_s
+    assert BlocksCommon::AppVersion.parse('2.0.0') > v
+  end
+
+  def test_rate_limit_rules
+    assert_equal 600, BlocksCommon::RateLimit::RULES['req/ip'][:limit]
+    assert BlocksCommon::RateLimit::RULES.key?('agent/token')
+  end
+end
