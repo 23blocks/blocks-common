@@ -26,7 +26,7 @@ module BlocksCommon
 
     def records_per_page(params, default_records)
       page_param = params[:page] || params['page']
-      raw = if page_param.is_a?(Hash)
+      raw = if hash_like?(page_param)
               page_param[:size] || page_param['size']
             elsif page_param.is_a?(Array)
               nil
@@ -39,8 +39,13 @@ module BlocksCommon
       [records, MAX_RECORDS].min
     end
 
+    # ActionController::Parameters is not a Hash; duck-type it.
+    def hash_like?(value)
+      value.respond_to?(:key?)
+    end
+
     def extract(page_param, key)
-      if page_param.is_a?(Hash)
+      if hash_like?(page_param)
         page_param[key] || page_param[key.to_s]
       elsif page_param.is_a?(Array)
         page_param.first

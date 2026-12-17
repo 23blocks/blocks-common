@@ -12,6 +12,25 @@ class CommonTest < Minitest::Test
     assert_equal [3, 25], BlocksCommon::Pagination.params({ page: { number: '3', size: '25' } })
   end
 
+  # ActionController::Parameters is not a Hash subclass.
+  def test_pagination_jsonapi_parameters_like
+    params_like = Class.new do
+      def initialize(hash)
+        @hash = hash
+      end
+
+      def [](key)
+        @hash[key] || @hash[key.to_s]
+      end
+
+      def key?(key)
+        @hash.key?(key) || @hash.key?(key.to_s)
+      end
+    end
+    params = params_like.new(page: params_like.new(number: 5, size: 100))
+    assert_equal [5, 100], BlocksCommon::Pagination.params(params)
+  end
+
   def test_pagination_caps_and_defaults
     assert_equal [10_000, 100], BlocksCommon::Pagination.params({ page: '99999', records: '500' })
     assert_equal [1, 15], BlocksCommon::Pagination.params({})
