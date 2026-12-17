@@ -51,8 +51,13 @@ module BlocksCommon
 
     def secure_compare(a, b)
       return false unless a.bytesize == b.bytesize
+      return OpenSSL.fixed_length_secure_compare(a, b) if OpenSSL.respond_to?(:fixed_length_secure_compare)
 
-      OpenSSL.fixed_length_secure_compare(a, b)
+      # Ruby 2.6 OpenSSL has no fixed_length_secure_compare.
+      # Constant-time byte compare, no early exit.
+      diff = 0
+      a.bytes.each_with_index { |byte, i| diff |= byte ^ b.getbyte(i) }
+      diff.zero?
     end
   end
 end
